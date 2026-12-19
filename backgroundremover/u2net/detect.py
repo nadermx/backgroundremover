@@ -1,6 +1,7 @@
 import errno
 import os
 import sys
+import zipfile
 import numpy as np
 import torch
 from hsh.library.hash import Hasher
@@ -9,6 +10,22 @@ from torchvision import transforms
 
 from . import data_loader, u2net
 from .. import github
+
+
+# SHA-256 of the models from github.download_files_from_github, which use the legacy
+# format that PyTorch 2.16+ refuses to load with weights_only=True
+LEGACY_MODEL_SHA256 = [
+    "e7567cde013fb64813973ce6e1ecc25a80c05c3ca7adbc5a54f3c3d90991b854",  # u2netp
+    "10025a17f49cd3208afc342b589890e402ee63123d6f2d289a4a0903695cce58",  # u2net
+    "13f0396e3f6fbc1d7ab55a8558640bef306a59b9110a5c595eb949ff69cf2414",  # u2net_human_seg
+]
+
+
+def load_state_dict(path, map_location=None):
+    if not zipfile.is_zipfile(path) and Hasher().sha256(path) in LEGACY_MODEL_SHA256:
+        # Re-save the known model in the zipfile format so it loads with weights_only=True
+        torch.save(torch.load(path, map_location="cpu", weights_only=False), path)
+    return torch.load(path, map_location=map_location, weights_only=True)
 
 
 def load_model(model_name: str = "u2net"):
@@ -76,11 +93,11 @@ def load_model(model_name: str = "u2net"):
 
     try:
         if torch.cuda.is_available():
-            net.load_state_dict(torch.load(path))
+            net.load_state_dict(load_state_dict(path))
             net.to(torch.device("cuda"))
         else:
             net.load_state_dict(
-                torch.load(
+                load_state_dict(
                     path,
                     map_location="cpu",
                 )
