@@ -147,7 +147,7 @@ class Net(torch.nn.Module):
             print("Choose between u2net, u2net_human_seg or u2netp", file=sys.stderr)
 
         try:
-            net.load_state_dict(torch.load(path, map_location=torch.device(DEVICE)))
+            net.load_state_dict(detect.load_state_dict(path, map_location=torch.device(DEVICE)))
             net.to(device=DEVICE, dtype=torch.float32, non_blocking=True)
             net.eval()
             self.net = net
